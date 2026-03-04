@@ -2,6 +2,8 @@
 
 Hook enforcement extension for [pi](https://github.com/badlogic/pi-mono) coding agent. Create rules from natural language that block or allow tool calls via shell commands.
 
+![pi-hookify blocking a force push](screenshot.png)
+
 ## Install
 
 ```bash
