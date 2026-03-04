@@ -51,8 +51,6 @@ Disable the .env hook
 
 Hooks are stored in `~/.pi/hookify/hooks.json` and can be edited manually.
 
-When hooks are active, a status indicator shows in the footer: `🪝 3 hooks`
-
 ## Acknowledgements
 
 Inspired by the [Claude Code hookify plugin](https://github.com/anthropics/claude-code/tree/main/plugins/hookify).

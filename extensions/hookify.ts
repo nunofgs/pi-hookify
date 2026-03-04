@@ -411,22 +411,4 @@ export default function hookifyExtension(pi: ExtensionAPI) {
 			pi.sendUserMessage(prompt);
 		},
 	});
-
-	// ═════════════════════════════════════════════════════════════════════════
-	// Status bar indicator
-	// ═════════════════════════════════════════════════════════════════════════
-
-	function updateStatus(ctx: { ui: { setStatus: (id: string, text: string | undefined) => void } }) {
-		const config = loadHooks();
-		const active = config.hooks.filter((h) => h.enabled).length;
-		if (active > 0) {
-			ctx.ui.setStatus("hookify", `🪝 ${active} hook${active !== 1 ? "s" : ""}`);
-		} else {
-			ctx.ui.setStatus("hookify", undefined);
-		}
-	}
-
-	pi.on("session_start", async (_event, ctx) => {
-		updateStatus(ctx);
-	});
 }
