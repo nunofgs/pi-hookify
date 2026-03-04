@@ -2,8 +2,6 @@
 
 Hook enforcement extension for [pi](https://github.com/badlogic/pi-mono) coding agent. Create rules from natural language that block or allow tool calls via shell commands.
 
-Inspired by the [Claude Code hookify plugin](https://github.com/anthropics/claude-code/tree/main/plugins/hookify).
-
 ## Install
 
 ```bash
@@ -53,13 +51,15 @@ Hooks are stored in `~/.pi/hookify/hooks.json` and can be edited manually.
 
 When hooks are active, a status indicator shows in the footer: `🪝 3 hooks`
 
-## How It Differs from Claude Code Hookify
+## Troubleshooting
 
-| | Claude Code Hookify | pi-hookify |
-|-|-------------------|------------|
-| **Matching** | Regex patterns on tool input fields | Shell commands (full power of bash/grep/jq/etc.) |
-| **Storage** | `.claude/hookify.*.local.md` per project | `~/.pi/hookify/hooks.json` global |
-| **Rule creation** | LLM generates markdown rules | LLM generates shell commands |
+- **Hook not blocking?** — Ask the LLM to list your hooks and verify the rule exists and is enabled.
+- **Hook blocking everything?** — The command may have a syntax error (bash exits non-zero on syntax errors). Ask the LLM to disable or remove it, or edit `~/.pi/hookify/hooks.json` directly.
+- **Hook timing out?** — Hooks have a 10-second timeout. Avoid network calls or long-running commands.
+
+## Acknowledgements
+
+Inspired by the [Claude Code hookify plugin](https://github.com/anthropics/claude-code/tree/main/plugins/hookify).
 
 ## License
 
