@@ -1,0 +1,20 @@
+{
+  "name": "pi-hookify",
+  "version": "0.1.0",
+  "description": "Hook enforcement extension for pi coding agent — create rules from natural language that block or allow tool calls via shell commands",
+  "keywords": ["pi-package"],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nunofgs/pi-hookify"
+  },
+  "author": "nunofgs",
+  "peerDependencies": {
+    "@mariozechner/pi-coding-agent": "*",
+    "@mariozechner/pi-ai": "*",
+    "@sinclair/typebox": "*"
+  },
+  "pi": {
+    "extensions": ["extensions/hookify.ts"]
+  }
+}
