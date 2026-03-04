@@ -51,12 +51,6 @@ Hooks are stored in `~/.pi/hookify/hooks.json` and can be edited manually.
 
 When hooks are active, a status indicator shows in the footer: `🪝 3 hooks`
 
-## Troubleshooting
-
-- **Hook not blocking?** — Ask the LLM to list your hooks and verify the rule exists and is enabled.
-- **Hook blocking everything?** — The command may have a syntax error (bash exits non-zero on syntax errors). Ask the LLM to disable or remove it, or edit `~/.pi/hookify/hooks.json` directly.
-- **Hook timing out?** — Hooks have a 10-second timeout. Avoid network calls or long-running commands.
-
 ## Acknowledgements
 
 Inspired by the [Claude Code hookify plugin](https://github.com/anthropics/claude-code/tree/main/plugins/hookify).
