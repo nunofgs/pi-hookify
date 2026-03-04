@@ -352,8 +352,39 @@ export default function hookifyExtension(pi: ExtensionAPI) {
 		},
 	});
 
+	pi.registerTool({
+		name: "hookify_toggle",
+		label: "Hookify Toggle",
+		description: "Enable or disable a hookify rule by its ID",
+		promptSnippet: "Toggle a hookify rule on/off",
+		parameters: Type.Object({
+			id: Type.String({ description: "The hook ID to toggle" }),
+			enabled: Type.Boolean({ description: "true to enable, false to disable" }),
+		}),
+		async execute(_toolCallId, params) {
+			const config = loadHooks();
+			const hook = config.hooks.find((h) => h.id === params.id);
+
+			if (!hook) {
+				return {
+					content: [{ type: "text", text: `Hook not found: ${params.id}` }],
+					isError: true,
+				};
+			}
+
+			hook.enabled = params.enabled;
+			saveHooks(config);
+
+			const status = params.enabled ? "enabled" : "disabled";
+			return {
+				content: [{ type: "text", text: `✅ "${hook.description}" is now ${status}` }],
+				details: { hook },
+			};
+		},
+	});
+
 	// ═════════════════════════════════════════════════════════════════════════
-	// Slash commands — user-facing
+	// Slash command
 	// ═════════════════════════════════════════════════════════════════════════
 
 	pi.registerCommand("hookify", {
@@ -368,6 +399,8 @@ export default function hookifyExtension(pi: ExtensionAPI) {
 						"  /hookify Don't allow git push -f",
 						"  /hookify Block editing .env files",
 						"  /hookify Prevent rm -rf commands",
+						"",
+						"To list, remove, or toggle hooks, just ask naturally.",
 					].join("\n"),
 					"warning",
 				);
@@ -376,98 +409,6 @@ export default function hookifyExtension(pi: ExtensionAPI) {
 
 			const prompt = HOOKIFY_PROMPT.replace("$ARGS", args.trim());
 			pi.sendUserMessage(prompt);
-		},
-	});
-
-	pi.registerCommand("hookify-list", {
-		description: "List all hookify rules",
-		handler: async (_args, ctx) => {
-			const config = loadHooks();
-
-			if (config.hooks.length === 0) {
-				ctx.ui.notify("No hookify rules configured.\nUse /hookify to create one.", "info");
-				return;
-			}
-
-			const lines = config.hooks.map((h) => {
-				const status = h.enabled ? "✅" : "❌";
-				return `${status} ${h.description} [${h.id}]`;
-			});
-
-			ctx.ui.notify(`Hookify Rules:\n\n${lines.join("\n")}\n\nFile: ${HOOKS_FILE}`, "info");
-		},
-	});
-
-	pi.registerCommand("hookify-remove", {
-		description: "Remove a hookify rule interactively",
-		handler: async (_args, ctx) => {
-			const config = loadHooks();
-
-			if (config.hooks.length === 0) {
-				ctx.ui.notify("No hookify rules to remove.", "info");
-				return;
-			}
-
-			if (!ctx.hasUI) {
-				ctx.ui.notify("Interactive removal requires UI mode. Use the hookify_remove tool instead.", "warning");
-				return;
-			}
-
-			const options = config.hooks.map((h) => `${h.enabled ? "✅" : "❌"} ${h.description} (${h.id})`);
-			const choice = await ctx.ui.select("Select a hook to remove:", options);
-			if (!choice) return;
-
-			const idMatch = choice.match(/\(([^)]+)\)$/);
-			if (!idMatch) return;
-
-			const id = idMatch[1];
-			const hook = config.hooks.find((h) => h.id === id);
-			if (!hook) return;
-
-			const confirmed = await ctx.ui.confirm("Remove this hook?", `"${hook.description}"\n${hook.command}`);
-			if (!confirmed) return;
-
-			config.hooks = config.hooks.filter((h) => h.id !== id);
-			saveHooks(config);
-			updateStatus(ctx);
-			ctx.ui.notify(`Removed: ${hook.description}`, "info");
-		},
-	});
-
-	pi.registerCommand("hookify-toggle", {
-		description: "Enable or disable a hookify rule",
-		handler: async (_args, ctx) => {
-			const config = loadHooks();
-
-			if (config.hooks.length === 0) {
-				ctx.ui.notify("No hookify rules to toggle.", "info");
-				return;
-			}
-
-			if (!ctx.hasUI) {
-				ctx.ui.notify("Interactive toggle requires UI mode.", "warning");
-				return;
-			}
-
-			const options = config.hooks.map(
-				(h) => `${h.enabled ? "✅ Enabled" : "❌ Disabled"} — ${h.description} (${h.id})`,
-			);
-			const choice = await ctx.ui.select("Select a hook to toggle:", options);
-			if (!choice) return;
-
-			const idMatch = choice.match(/\(([^)]+)\)$/);
-			if (!idMatch) return;
-
-			const id = idMatch[1];
-			const hook = config.hooks.find((h) => h.id === id);
-			if (!hook) return;
-
-			hook.enabled = !hook.enabled;
-			saveHooks(config);
-			updateStatus(ctx);
-
-			const status = hook.enabled ? "enabled" : "disabled";
-			ctx.ui.notify(`${hook.description}: now ${status}`, "info");
 		},
 	});
 
