@@ -2,8 +2,6 @@
 
 Hook enforcement extension for [pi](https://github.com/badlogic/pi-mono) coding agent. Create rules from natural language that block or allow tool calls via shell commands.
 
-![pi-hookify blocking a force push](screenshot.png)
-
 ## Install
 
 ```bash
@@ -23,6 +21,8 @@ pi -e git:github.com/nunofgs/pi-hookify
 ```
 
 That's it. The LLM generates a shell command hook and saves it. From now on, any `git push -f` will be blocked before it runs.
+
+![pi-hookify blocking a force push](screenshot.png)
 
 ### More examples
 
