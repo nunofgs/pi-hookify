@@ -41,15 +41,24 @@ interface HooksConfig {
 
 // ─── Storage helpers ────────────────────────────────────────────────────────
 
-function loadHooks(): HooksConfig {
-	try {
-		if (fs.existsSync(HOOKS_FILE)) {
-			return JSON.parse(fs.readFileSync(HOOKS_FILE, "utf-8"));
-		}
-	} catch {
-		// Corrupt file — start fresh
+class HooksFileError extends Error {
+	constructor(cause: unknown) {
+		const message = `Failed to load ${HOOKS_FILE}: ${cause instanceof Error ? cause.message : cause}. Please fix the file or remove it and try again.`;
+		super(message);
+		this.name = "HooksFileError";
 	}
-	return { hooks: [] };
+}
+
+function loadHooks(): HooksConfig {
+	if (!fs.existsSync(HOOKS_FILE)) {
+		return { hooks: [] };
+	}
+
+	try {
+		return JSON.parse(fs.readFileSync(HOOKS_FILE, "utf-8"));
+	} catch (e) {
+		throw new HooksFileError(e);
+	}
 }
 
 function saveHooks(config: HooksConfig): void {
@@ -164,7 +173,13 @@ export default function hookifyExtension(pi: ExtensionAPI) {
 	// ═════════════════════════════════════════════════════════════════════════
 
 	pi.on("tool_call", async (event, _ctx) => {
-		const config = loadHooks();
+		let config: HooksConfig;
+		try {
+			config = loadHooks();
+		} catch (e) {
+			return { block: true, reason: (e as Error).message };
+		}
+
 		const hooks = config.hooks.filter(
 			(h) => h.enabled && h.event === "tool_call" && matchesTool(h.matcher, event.toolName),
 		);
@@ -185,7 +200,16 @@ export default function hookifyExtension(pi: ExtensionAPI) {
 	});
 
 	pi.on("tool_result", async (event, _ctx) => {
-		const config = loadHooks();
+		let config: HooksConfig;
+		try {
+			config = loadHooks();
+		} catch (e) {
+			return {
+				content: [{ type: "text" as const, text: `⚠️ Hookify: ${(e as Error).message}` }],
+				isError: true,
+			};
+		}
+
 		const hooks = config.hooks.filter(
 			(h) => h.enabled && h.event === "tool_result" && matchesTool(h.matcher, event.toolName),
 		);
