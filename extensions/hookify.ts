@@ -33,6 +33,8 @@ interface Hook {
 	matcher: string;
 	command: string;
 	enabled: boolean;
+	/** Where this hook was loaded from. "local" for ~/.pi/hookify, package name otherwise. */
+	source?: string;
 }
 
 interface HooksConfig {
@@ -49,7 +51,7 @@ class HooksFileError extends Error {
 	}
 }
 
-function loadHooks(): HooksConfig {
+function loadLocalHooks(): HooksConfig {
 	if (!fs.existsSync(HOOKS_FILE)) {
 		return { hooks: [] };
 	}
@@ -61,9 +63,92 @@ function loadHooks(): HooksConfig {
 	}
 }
 
+/**
+ * Discover hooks.json files from pi package directories.
+ * Scans ~/.pi/agent/git/ and .pi/git/ for installed packages containing hooks.json.
+ */
+function discoverPackageHooks(): Hook[] {
+	const hooks: Hook[] = [];
+	const home = process.env.HOME || "";
+
+	const searchDirs = [
+		path.join(home, ".pi", "agent", "git"),
+		path.join(process.cwd(), ".pi", "git"),
+	];
+
+	for (const searchDir of searchDirs) {
+		if (!fs.existsSync(searchDir)) continue;
+
+		// Walk host directories (e.g. github.com/)
+		for (const host of safeReaddir(searchDir)) {
+			const hostDir = path.join(searchDir, host);
+			if (!fs.statSync(hostDir).isDirectory()) continue;
+
+			// Walk org/repo directories
+			for (const org of safeReaddir(hostDir)) {
+				const orgDir = path.join(hostDir, org);
+				if (!fs.statSync(orgDir).isDirectory()) continue;
+
+				for (const repo of safeReaddir(orgDir)) {
+					const repoDir = path.join(orgDir, repo);
+					if (!fs.statSync(repoDir).isDirectory()) continue;
+
+					// Skip our own package
+					const pkgJsonPath = path.join(repoDir, "package.json");
+					if (fs.existsSync(pkgJsonPath)) {
+						try {
+							const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, "utf-8"));
+							if (pkg.name === "pi-hookify") continue;
+						} catch {}
+					}
+
+					const hooksFile = path.join(repoDir, "hooks.json");
+					if (!fs.existsSync(hooksFile)) continue;
+
+					try {
+						const config: HooksConfig = JSON.parse(fs.readFileSync(hooksFile, "utf-8"));
+						const source = `${org}/${repo}`;
+						for (const hook of config.hooks) {
+							hooks.push({ ...hook, source, enabled: hook.enabled !== false });
+						}
+					} catch {
+						// Skip malformed package hooks
+					}
+				}
+			}
+		}
+	}
+
+	return hooks;
+}
+
+function safeReaddir(dir: string): string[] {
+	try {
+		return fs.readdirSync(dir);
+	} catch {
+		return [];
+	}
+}
+
+function loadHooks(): HooksConfig {
+	const local = loadLocalHooks();
+	const localHooks = local.hooks.map((h) => ({ ...h, source: "local" }));
+	const packageHooks = discoverPackageHooks();
+
+	// Deduplicate: local hooks with the same ID take precedence
+	const localIds = new Set(localHooks.map((h) => h.id));
+	const merged = [...localHooks, ...packageHooks.filter((h) => !localIds.has(h.id))];
+
+	return { hooks: merged };
+}
+
 function saveHooks(config: HooksConfig): void {
+	// Only persist local hooks — package hooks are read-only
+	const localOnly: HooksConfig = {
+		hooks: config.hooks.filter((h) => !h.source || h.source === "local").map(({ source, ...rest }) => rest),
+	};
 	fs.mkdirSync(HOOKS_DIR, { recursive: true });
-	fs.writeFileSync(HOOKS_FILE, JSON.stringify(config, null, 2));
+	fs.writeFileSync(HOOKS_FILE, JSON.stringify(localOnly, null, 2));
 }
 
 // ─── Hook execution helpers ─────────────────────────────────────────────────
@@ -329,6 +414,14 @@ export default function hookifyExtension(pi: ExtensionAPI) {
 				};
 			}
 
+			const hook = config.hooks[idx];
+			if (hook.source && hook.source !== "local") {
+				return {
+					content: [{ type: "text", text: `Cannot remove hook from package "${hook.source}" — it is read-only. Remove it from the package's hooks.json instead.` }],
+					isError: true,
+				};
+			}
+
 			const removed = config.hooks.splice(idx, 1)[0];
 			saveHooks(config);
 
@@ -356,10 +449,11 @@ export default function hookifyExtension(pi: ExtensionAPI) {
 
 			const lines = config.hooks.map((h) => {
 				const status = h.enabled ? "✅" : "❌";
+				const sourceLabel = h.source && h.source !== "local" ? ` | Source: ${h.source} (read-only)` : "";
 				return [
 					`${status} **${h.description}**`,
 					`  ID: ${h.id}`,
-					`  Event: ${h.event} | Matcher: ${h.matcher}`,
+					`  Event: ${h.event} | Matcher: ${h.matcher}${sourceLabel}`,
 					`  Command: \`${h.command}\``,
 				].join("\n");
 			});
@@ -392,6 +486,13 @@ export default function hookifyExtension(pi: ExtensionAPI) {
 			if (!hook) {
 				return {
 					content: [{ type: "text", text: `Hook not found: ${params.id}` }],
+					isError: true,
+				};
+			}
+
+			if (hook.source && hook.source !== "local") {
+				return {
+					content: [{ type: "text", text: `Cannot toggle hook from package "${hook.source}" — it is read-only. Modify it in the package's hooks.json instead.` }],
 					isError: true,
 				};
 			}
